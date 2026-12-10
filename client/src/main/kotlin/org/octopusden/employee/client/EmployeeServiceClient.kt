@@ -5,6 +5,7 @@ import feign.Param
 import feign.RequestLine
 import org.octopusden.employee.client.common.dto.CustomerDTO
 import org.octopusden.employee.client.common.dto.Employee
+import org.octopusden.employee.client.common.dto.EmployeesAbsencesDTO
 import org.octopusden.employee.client.common.dto.EmployeesAvailabilityDTO
 import org.octopusden.employee.client.common.dto.Health
 import org.octopusden.employee.client.common.dto.ManagerDTO
@@ -16,6 +17,7 @@ import org.octopusden.employee.client.common.exception.NotFoundException
 import org.octopusden.employee.client.common.feign.LocalDateExpander
 import java.time.LocalDate
 
+@Suppress("TooManyFunctions") // one function per endpoint
 interface EmployeeServiceClient {
     @RequestLine("GET actuator/info")
     fun getServerInfo(): ServerInfo
@@ -56,6 +58,18 @@ interface EmployeeServiceClient {
         @Param("fromDate", expander = LocalDateExpander::class) fromDate: LocalDate? = null,
         @Param("toDate", expander = LocalDateExpander::class) toDate: LocalDate? = null,
     ): EmployeesAvailabilityDTO
+
+    /** The absences of [employees] touching the period, with their "Available for" values. */
+    @Throws(NotFoundException::class, BadRequestException::class)
+    @RequestLine(
+        "GET employees/absences?employees={employees}&fromDate={fromDate}&toDate={toDate}",
+        collectionFormat = CollectionFormat.CSV,
+    )
+    fun getAbsences(
+        @Param("employees") employees: Set<String>,
+        @Param("fromDate", expander = LocalDateExpander::class) fromDate: LocalDate? = null,
+        @Param("toDate", expander = LocalDateExpander::class) toDate: LocalDate? = null,
+    ): EmployeesAbsencesDTO
 
     @RequestLine("GET customers")
     fun getCustomers(): Set<CustomerDTO>
