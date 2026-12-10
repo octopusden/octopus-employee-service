@@ -14,7 +14,19 @@
           "active": true
         },
         "customfield_10800": "2021-12-13",
-        "customfield_10801": "2021-12-17"
+        "customfield_10801": "2021-12-17",
+        "customfield_11314": [
+          {
+            "self": "https://jira2/rest/api/2/customFieldOption/1",
+            "value": "SME",
+            "id": "1"
+          },
+          {
+            "self": "https://jira2/rest/api/2/customFieldOption/2",
+            "value": "Team Management",
+            "id": "2"
+          }
+        ]
       }
     }
   ]

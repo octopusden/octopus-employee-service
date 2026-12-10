@@ -1,6 +1,7 @@
 package org.octopusden.employee.service.impl
 
 import org.apache.http.HttpStatus
+import org.octopusden.employee.client.common.dto.AbsenceDTO
 import org.octopusden.employee.client.common.dto.Employee
 import org.octopusden.employee.client.common.dto.EmployeeAvailabilityDTO
 import org.octopusden.employee.client.common.dto.EmployeesAvailabilityDTO
@@ -124,15 +125,23 @@ class EmployeeServiceImpl(
             .replace(UserAvailability.START_OF_DAY, "\"$to\"")
             .replace(UserAvailability.END_OF_DAY, "\"$from\"")
 
-        // Expand each leave into calendar dates, clipped to the requested period
-        val leaveDays = getAllAbsences(jql)
+        val absences = getAllAbsences(jql)
             .filter { fields -> !fields.from.isAfter(to) && !fields.to.isBefore(from) }
+
+        // Expand each leave into calendar dates, clipped to the requested period
+        val leaveDays = absences
             .groupBy({ fields -> fields.employee.name }) { fields ->
                 fields.from
                     .coerceAtLeast(from)
                     .datesUntil(fields.to.coerceAtMost(to).plusDays(1))
                     .toList()
             }.mapValues { (_, dates) -> dates.flatten().toSortedSet() }
+
+        // The leaves themselves, as registered, with what the employee stays available for
+        val absencesByEmployee = absences
+            .groupBy({ fields -> fields.employee.name }) { fields ->
+                AbsenceDTO(fields.from, fields.to, fields.availableFor.orEmpty().map { option -> option.value })
+            }.mapValues { (_, employeeAbsences) -> employeeAbsences.sortedWith(compareBy({ it.from }, { it.to })) }
 
         return EmployeesAvailabilityDTO(
             from,
@@ -141,6 +150,7 @@ class EmployeeServiceImpl(
                 EmployeeAvailabilityDTO(
                     employee,
                     leaveDays[employee].orEmpty().map { date -> UnavailableDayDTO(date, UnavailableDayDTO.REASON_LEAVE) },
+                    absencesByEmployee[employee].orEmpty(),
                 )
             },
         )

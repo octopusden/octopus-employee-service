@@ -5,6 +5,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import org.octopusden.employee.client.common.dto.AbsenceDTO
 import org.octopusden.employee.client.common.dto.Employee
 import org.octopusden.employee.client.common.dto.EmployeeAvailabilityDTO
 import org.octopusden.employee.client.common.dto.EmployeesAvailabilityDTO
@@ -83,6 +84,9 @@ abstract class BaseEmployeesControllerTest : BaseTest() {
             .datesUntil(to.toLocalDate().plusDays(1))
             .map { date -> UnavailableDayDTO(date, UnavailableDayDTO.REASON_LEAVE) }
             .toList()
+        // Absences are returned as registered, not clipped to the requested period
+        val absent1Leave = AbsenceDTO("2021-12-13".toLocalDate(), "2021-12-17".toLocalDate(), listOf("SME", "Team Management"))
+        val absent2Leave = AbsenceDTO("2021-12-10".toLocalDate(), "2021-12-15".toLocalDate(), emptyList())
         return Stream.of(
             Arguments.of(
                 setOf("absent1", "absent2", "employee"),
@@ -92,8 +96,8 @@ abstract class BaseEmployeesControllerTest : BaseTest() {
                     "2021-12-01".toLocalDate(),
                     "2021-12-31".toLocalDate(),
                     listOf(
-                        EmployeeAvailabilityDTO("absent1", leave("2021-12-13", "2021-12-17")),
-                        EmployeeAvailabilityDTO("absent2", leave("2021-12-10", "2021-12-15")),
+                        EmployeeAvailabilityDTO("absent1", leave("2021-12-13", "2021-12-17"), listOf(absent1Leave)),
+                        EmployeeAvailabilityDTO("absent2", leave("2021-12-10", "2021-12-15"), listOf(absent2Leave)),
                         EmployeeAvailabilityDTO("employee", emptyList()),
                     ),
                 ),
@@ -107,8 +111,8 @@ abstract class BaseEmployeesControllerTest : BaseTest() {
                     "2021-12-14".toLocalDate(),
                     "2021-12-31".toLocalDate(),
                     listOf(
-                        EmployeeAvailabilityDTO("absent1", leave("2021-12-14", "2021-12-17")),
-                        EmployeeAvailabilityDTO("absent2", leave("2021-12-14", "2021-12-15")),
+                        EmployeeAvailabilityDTO("absent1", leave("2021-12-14", "2021-12-17"), listOf(absent1Leave)),
+                        EmployeeAvailabilityDTO("absent2", leave("2021-12-14", "2021-12-15"), listOf(absent2Leave)),
                     ),
                 ),
             ),
