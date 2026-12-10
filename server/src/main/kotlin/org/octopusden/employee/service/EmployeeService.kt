@@ -1,6 +1,7 @@
 package org.octopusden.employee.service
 
 import org.octopusden.employee.client.common.dto.Employee
+import org.octopusden.employee.client.common.dto.EmployeesAbsencesDTO
 import org.octopusden.employee.client.common.dto.EmployeesAvailabilityDTO
 import org.octopusden.employee.client.common.dto.ManagerDTO
 import org.octopusden.employee.client.common.dto.RequiredTimeDTO
@@ -32,4 +33,10 @@ interface EmployeeService {
         fromDate: LocalDate?,
         toDate: LocalDate?,
     ): EmployeesAvailabilityDTO
+
+    fun getAbsences(
+        employees: Set<String>,
+        fromDate: LocalDate?,
+        toDate: LocalDate?,
+    ): EmployeesAbsencesDTO
 }

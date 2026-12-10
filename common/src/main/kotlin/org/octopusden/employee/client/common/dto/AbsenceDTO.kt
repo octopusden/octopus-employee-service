@@ -12,5 +12,5 @@ import java.time.LocalDate
 data class AbsenceDTO(
     val from: LocalDate,
     val to: LocalDate,
-    val availableFor: List<String> = emptyList(),
+    val availableFor: List<String>,
 )

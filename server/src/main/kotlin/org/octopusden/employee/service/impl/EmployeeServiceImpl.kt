@@ -3,7 +3,9 @@ package org.octopusden.employee.service.impl
 import org.apache.http.HttpStatus
 import org.octopusden.employee.client.common.dto.AbsenceDTO
 import org.octopusden.employee.client.common.dto.Employee
+import org.octopusden.employee.client.common.dto.EmployeeAbsencesDTO
 import org.octopusden.employee.client.common.dto.EmployeeAvailabilityDTO
+import org.octopusden.employee.client.common.dto.EmployeesAbsencesDTO
 import org.octopusden.employee.client.common.dto.EmployeesAvailabilityDTO
 import org.octopusden.employee.client.common.dto.ManagerDTO
 import org.octopusden.employee.client.common.dto.RequiredTimeDTO
@@ -31,6 +33,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 @Service
+@Suppress("TooManyFunctions") // one function per EmployeeService operation, plus their helpers
 class EmployeeServiceImpl(
     private val oneCService: OneCService,
     private val jira1Client: Jira1Client,
@@ -116,17 +119,7 @@ class EmployeeServiceImpl(
         fromDate: LocalDate?,
         toDate: LocalDate?,
     ): EmployeesAvailabilityDTO {
-        val from = fromDate ?: LocalDate.now()
-        val to = toDate ?: from.plusMonths(1)
-        validateAvailabilityRequest(employees, from, to)
-        employees.forEach { employee -> checkUserExists(employee) }
-        // Reuse the configured "absent today" query: a leave overlaps the period if it starts by `to` and ends from `from`
-        val jql = formatJQL(employeeServiceProperties.userAvailability.jql, employees.map { employee -> toJqlString(employee) })
-            .replace(UserAvailability.START_OF_DAY, "\"$to\"")
-            .replace(UserAvailability.END_OF_DAY, "\"$from\"")
-
-        val absences = getAllAbsences(jql)
-            .filter { fields -> !fields.from.isAfter(to) && !fields.to.isBefore(from) }
+        val (from, to, absences) = getPeriodAbsences(employees, fromDate, toDate)
 
         // Expand each leave into calendar dates, clipped to the requested period
         val leaveDays = absences
@@ -137,12 +130,6 @@ class EmployeeServiceImpl(
                     .toList()
             }.mapValues { (_, dates) -> dates.flatten().toSortedSet() }
 
-        // The leaves themselves, as registered, with what the employee stays available for
-        val absencesByEmployee = absences
-            .groupBy({ fields -> fields.employee.name }) { fields ->
-                AbsenceDTO(fields.from, fields.to, fields.availableFor.orEmpty().map { option -> option.value })
-            }.mapValues { (_, employeeAbsences) -> employeeAbsences.sortedWith(compareBy({ it.from }, { it.to })) }
-
         return EmployeesAvailabilityDTO(
             from,
             to,
@@ -150,10 +137,48 @@ class EmployeeServiceImpl(
                 EmployeeAvailabilityDTO(
                     employee,
                     leaveDays[employee].orEmpty().map { date -> UnavailableDayDTO(date, UnavailableDayDTO.REASON_LEAVE) },
-                    absencesByEmployee[employee].orEmpty(),
                 )
             },
         )
+    }
+
+    override fun getAbsences(
+        employees: Set<String>,
+        fromDate: LocalDate?,
+        toDate: LocalDate?,
+    ): EmployeesAbsencesDTO {
+        val (from, to, absences) = getPeriodAbsences(employees, fromDate, toDate)
+
+        // The leaves themselves, as registered, with what the employee stays available for
+        val absencesByEmployee = absences
+            .groupBy({ fields -> fields.employee.name }) { fields ->
+                AbsenceDTO(fields.from, fields.to, fields.availableFor.orEmpty().map { option -> option.value })
+            }.mapValues { (_, employeeAbsences) -> employeeAbsences.sortedWith(compareBy({ it.from }, { it.to })) }
+
+        return EmployeesAbsencesDTO(
+            from,
+            to,
+            employees.map { employee -> EmployeeAbsencesDTO(employee, absencesByEmployee[employee].orEmpty()) },
+        )
+    }
+
+    /** The validated period (defaults: from today, for a month) and the leaves of [employees] touching it. */
+    private fun getPeriodAbsences(
+        employees: Set<String>,
+        fromDate: LocalDate?,
+        toDate: LocalDate?,
+    ): Triple<LocalDate, LocalDate, List<AbsenceIssueFieldsDTO>> {
+        val from = fromDate ?: LocalDate.now()
+        val to = toDate ?: from.plusMonths(1)
+        validateAvailabilityRequest(employees, from, to)
+        employees.forEach { employee -> checkUserExists(employee) }
+        // Reuse the configured "absent today" query: a leave overlaps the period if it starts by `to` and ends from `from`
+        val jql = formatJQL(employeeServiceProperties.userAvailability.jql, employees.map { employee -> toJqlString(employee) })
+            .replace(UserAvailability.START_OF_DAY, "\"$to\"")
+            .replace(UserAvailability.END_OF_DAY, "\"$from\"")
+        val absences = getAllAbsences(jql)
+            .filter { fields -> !fields.from.isAfter(to) && !fields.to.isBefore(from) }
+        return Triple(from, to, absences)
     }
 
     private fun validateAvailabilityRequest(
