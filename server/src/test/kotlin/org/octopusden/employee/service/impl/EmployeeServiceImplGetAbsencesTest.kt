@@ -35,6 +35,7 @@ class EmployeeServiceImplGetAbsencesTest {
     fun absencesAreReturnedAsRegisteredWithAvailableFor() {
         Mockito.`when`(jira1Client.getUser(EMPLOYEE)).thenReturn(user(EMPLOYEE))
         Mockito.`when`(jira1Client.getUser(OTHER)).thenReturn(user(OTHER))
+        Mockito.`when`(jira1Client.getUser(NOT_ABSENT)).thenReturn(user(NOT_ABSENT))
         val absences = listOf(
             // overlaps the trip below; listed first to check the sorting
             absence(EMPLOYEE, "2021-12-01", "2021-12-20", null),
