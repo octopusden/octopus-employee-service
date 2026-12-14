@@ -5,8 +5,11 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import org.octopusden.employee.client.common.dto.AbsenceDTO
 import org.octopusden.employee.client.common.dto.Employee
+import org.octopusden.employee.client.common.dto.EmployeeAbsencesDTO
 import org.octopusden.employee.client.common.dto.EmployeeAvailabilityDTO
+import org.octopusden.employee.client.common.dto.EmployeesAbsencesDTO
 import org.octopusden.employee.client.common.dto.EmployeesAvailabilityDTO
 import org.octopusden.employee.client.common.dto.UnavailableDayDTO
 import org.octopusden.employee.client.common.dto.WorkingDaysDTO
@@ -14,6 +17,7 @@ import java.time.LocalDate
 import java.util.stream.Stream
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Suppress("TooManyFunctions") // one test and one request per endpoint
 abstract class BaseEmployeesControllerTest : BaseTest() {
     @ParameterizedTest
     @MethodSource("availableEarlier")
@@ -47,6 +51,17 @@ abstract class BaseEmployeesControllerTest : BaseTest() {
         Assertions.assertEquals(expected, getAvailability(employees, fromDate.toLocalDate(), toDate.toLocalDate()))
     }
 
+    @ParameterizedTest
+    @MethodSource("absences")
+    fun getAbsencesTest(
+        employees: Set<String>,
+        fromDate: String,
+        toDate: String,
+        expected: EmployeesAbsencesDTO,
+    ) {
+        Assertions.assertEquals(expected, getAbsences(employees, fromDate.toLocalDate(), toDate.toLocalDate()))
+    }
+
     protected abstract fun getEmployeeAvailableEarlier(employees: Set<String>): Employee
 
     protected abstract fun getAvailability(
@@ -54,6 +69,12 @@ abstract class BaseEmployeesControllerTest : BaseTest() {
         fromDate: LocalDate,
         toDate: LocalDate,
     ): EmployeesAvailabilityDTO
+
+    protected abstract fun getAbsences(
+        employees: Set<String>,
+        fromDate: LocalDate,
+        toDate: LocalDate,
+    ): EmployeesAbsencesDTO
 
     protected abstract fun getWorkingDays(
         fromDate: String,
@@ -111,6 +132,37 @@ abstract class BaseEmployeesControllerTest : BaseTest() {
                         EmployeeAvailabilityDTO("absent2", leave("2021-12-14", "2021-12-15")),
                     ),
                 ),
+            ),
+        )
+    }
+
+    @Suppress("UnusedPrivateMember") // used by @MethodSource
+    private fun absences(): Stream<Arguments> {
+        // Absences are returned as registered, not clipped to the requested period
+        val absent1 = EmployeeAbsencesDTO(
+            "absent1",
+            listOf(AbsenceDTO("2021-12-13".toLocalDate(), "2021-12-17".toLocalDate(), listOf("SME", "Team Management"))),
+        )
+        val absent2 = EmployeeAbsencesDTO(
+            "absent2",
+            listOf(AbsenceDTO("2021-12-10".toLocalDate(), "2021-12-15".toLocalDate(), emptyList())),
+        )
+        return Stream.of(
+            Arguments.of(
+                setOf("absent1", "absent2", "employee"),
+                "2021-12-01",
+                "2021-12-31",
+                EmployeesAbsencesDTO(
+                    "2021-12-01".toLocalDate(),
+                    "2021-12-31".toLocalDate(),
+                    listOf(absent1, absent2, EmployeeAbsencesDTO("employee", emptyList())),
+                ),
+            ),
+            Arguments.of(
+                setOf("absent1", "absent2"),
+                "2021-12-14",
+                "2021-12-31",
+                EmployeesAbsencesDTO("2021-12-14".toLocalDate(), "2021-12-31".toLocalDate(), listOf(absent1, absent2)),
             ),
         )
     }

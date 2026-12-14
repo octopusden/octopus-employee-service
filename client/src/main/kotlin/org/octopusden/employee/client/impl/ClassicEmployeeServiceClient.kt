@@ -17,6 +17,7 @@ import org.octopusden.employee.client.EmployeeServiceErrorDecoder
 import org.octopusden.employee.client.EmployeeServiceRetry
 import org.octopusden.employee.client.common.dto.CustomerDTO
 import org.octopusden.employee.client.common.dto.Employee
+import org.octopusden.employee.client.common.dto.EmployeesAbsencesDTO
 import org.octopusden.employee.client.common.dto.EmployeesAvailabilityDTO
 import org.octopusden.employee.client.common.dto.Health
 import org.octopusden.employee.client.common.dto.ManagerDTO
@@ -67,6 +68,12 @@ class ClassicEmployeeServiceClient(
         fromDate: LocalDate?,
         toDate: LocalDate?,
     ): EmployeesAvailabilityDTO = client.getAvailability(employees, fromDate, toDate)
+
+    override fun getAbsences(
+        employees: Set<String>,
+        fromDate: LocalDate?,
+        toDate: LocalDate?,
+    ): EmployeesAbsencesDTO = client.getAbsences(employees, fromDate, toDate)
 
     override fun getCustomers(): Set<CustomerDTO> = client.getCustomers()
 

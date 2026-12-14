@@ -12,6 +12,7 @@ import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.octopusden.employee.client.common.dto.Employee
 import org.octopusden.employee.client.common.dto.EmployeeServiceErrorCode
+import org.octopusden.employee.client.common.dto.EmployeesAbsencesDTO
 import org.octopusden.employee.client.common.dto.EmployeesAvailabilityDTO
 import org.octopusden.employee.client.common.dto.ErrorResponse
 import org.octopusden.employee.client.common.dto.WorkingDaysDTO
@@ -75,6 +76,40 @@ class EmployeesControllerTest : BaseEmployeesControllerTest() {
             .response
             .toObject(object : TypeReference<EmployeesAvailabilityDTO>() {})
 
+    override fun getAbsences(
+        employees: Set<String>,
+        fromDate: LocalDate,
+        toDate: LocalDate,
+    ): EmployeesAbsencesDTO =
+        performGet("/employees/absences", employees, fromDate, toDate)
+            .andExpect(MockMvcResultMatchers.status().is2xxSuccessful)
+            .andReturn()
+            .response
+            .toObject(object : TypeReference<EmployeesAbsencesDTO>() {})
+
+    @Test
+    fun getAbsencesOfNotExistedEmployee() {
+        performGet("/employees/absences", setOf("nonexistent"), LocalDate.parse("2021-12-01"), LocalDate.parse("2021-12-31"))
+            .andExpect(MockMvcResultMatchers.status().isNotFound)
+    }
+
+    @Test
+    fun getAbsencesWithInvalidRequest() {
+        val errorResponse = performGet(
+            "/employees/absences",
+            setOf("employee"),
+            LocalDate.parse("2021-12-31"),
+            LocalDate.parse("2021-12-01"),
+        ).andExpect(MockMvcResultMatchers.status().isBadRequest)
+            .andReturn()
+            .response
+            .toObject(object : TypeReference<ErrorResponse>() {})
+        Assertions.assertEquals(
+            ErrorResponse(EmployeeServiceErrorCode.BAD_REQUEST, "fromDate '2021-12-31' must not be after toDate '2021-12-01'"),
+            errorResponse,
+        )
+    }
+
     @Test
     fun getAvailabilityOfNotExistedEmployee() {
         performGetAvailability(setOf("nonexistent"), LocalDate.parse("2021-12-01"), LocalDate.parse("2021-12-31"))
@@ -115,10 +150,17 @@ class EmployeesControllerTest : BaseEmployeesControllerTest() {
         employees: Set<String>,
         fromDate: LocalDate,
         toDate: LocalDate,
+    ): ResultActions = performGet("/employees/availability", employees, fromDate, toDate)
+
+    private fun performGet(
+        path: String,
+        employees: Set<String>,
+        fromDate: LocalDate,
+        toDate: LocalDate,
     ): ResultActions =
         mvc.perform(
             MockMvcRequestBuilders
-                .get("/employees/availability")
+                .get(path)
                 .apply { if (employees.isNotEmpty()) param("employees", *employees.toTypedArray()) }
                 .param("fromDate", fromDate.format(isoLocalDateFormatter))
                 .param("toDate", toDate.format(isoLocalDateFormatter))
