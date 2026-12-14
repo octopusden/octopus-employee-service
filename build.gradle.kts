@@ -44,9 +44,6 @@ octopusQuality {
     familyVersions {
         align.set(true)
         failOnViolation.set(true)
-        // The root project declares no repositories, so its runtimeClasspath (kotlin-stdlib only) cannot
-        // resolve and would be reported as not checked. The subprojects are verified.
-        excludeProjects(":")
     }
 }
 
