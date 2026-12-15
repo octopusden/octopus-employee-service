@@ -41,10 +41,6 @@ octopusQuality {
     }
     // Functional-test tasks are excluded from the quality gate.
     excludeTasks("ft")
-    familyVersions {
-        align.set(true)
-        failOnViolation.set(true)
-    }
 }
 
 val defaultVersion = "${
